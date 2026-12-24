@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control de correcciones</title>
+<style>
+:root{--principal:#8b4513;--oscuro:#65320e;--fondo:#fff8f0;--texto:#18243a;--borde:#e6d4c2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--fondo);font:16px/1.55 Arial,sans-serif;color:var(--texto);display:grid;place-items:center;padding:18px}
+main{width:min(100%,580px);background:#fff;border:1px solid var(--borde);border-radius:18px;padding:clamp(22px,5vw,42px);box-shadow:0 12px 35px #65320e16}
+.badge{display:inline-block;background:#f8e8d8;color:var(--oscuro);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:700}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.15;margin:18px 0 12px}p{color:#475569;margin:0 0 22px}.features{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 26px}.features span{border:1px solid var(--borde);padding:6px 12px;border-radius:20px;font-size:14px}
+a.action{display:block;text-align:center;background:var(--principal);color:#fff;text-decoration:none;border-radius:10px;padding:14px;font-weight:700}a.action:hover,a.action:focus-visible{background:var(--oscuro)}a.action:focus-visible{outline:3px solid #c88750;outline-offset:3px}.notice{font-size:13px;margin-top:16px;color:#64748b}#error{color:#9b2731;font-weight:700}footer{margin-top:24px;border-top:1px solid var(--borde);padding-top:14px;color:#64748b;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<span class="badge">Gestión documental · Entorno de correcciones</span>
+<h1 id="titulo">Control de correcciones</h1>
+<p>Acceso al sistema de entrega, devolución y consulta de carpetas físicas.</p>
+<div class="features"><span>Entregar</span><span>Devolver</span><span>Consultar</span><span>Correcciones administrativas</span></div>
+<a id="abrir" class="action" href="#">Abrir aplicación</a>
+<p class="notice" id="estado">La aplicación se abrirá en Google Apps Script.</p>
+<footer>La información y los registros permanecen en la aplicación autorizada de Google Apps Script y Google Sheets.</footer>
+</main>
+<script>
+// CONFIGURACIÓN: sustituye SOLO la URL de abajo por tu implementación web /exec.
+const CONFIG={
+  titulo:'Control de correcciones',
+  urlAppsScript:'PEGAR_AQUI_URL_DE_APPS_SCRIPT_EXEC'
+};
+document.title=CONFIG.titulo;
+document.getElementById('titulo').textContent=CONFIG.titulo;
+const link=document.getElementById('abrir');
+const valid=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(CONFIG.urlAppsScript);
+if(valid){link.href=CONFIG.urlAppsScript;link.target='_blank';link.rel='noopener noreferrer';}
+else{link.removeAttribute('href');link.setAttribute('aria-disabled','true');link.style.opacity='.55';link.style.cursor='not-allowed';document.getElementById('estado').textContent='Configura primero urlAppsScript en index.html para activar el botón.';}
+</script>
+</body>
+</html>
