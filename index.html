@@ -15,7 +15,7 @@
     * { box-sizing: border-box; }
     body {
       font: 16px/1.45 Arial, sans-serif;
-      max-width: 780px;
+      max-width: 920px;
       margin: 0 auto;
       padding: 20px;
       background: var(--color-fondo);
@@ -39,9 +39,11 @@
     .kpi { background: var(--color-fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 12px; }
     .kpi span { display: block; font-size: 12px; color: #5c534a; }
     .kpi strong { font-size: 22px; color: var(--color-activo); }
+    .scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #eee4d8; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: bold; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #eee4d8; vertical-align: top; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: bold; white-space: nowrap; }
+    .ids { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; word-break: break-word; }
     .empty { text-align: center; color: #6b6259; padding: 20px; }
     .error { color: #992c34; font-size: 14px; margin-top: 10px; }
   </style>
@@ -63,26 +65,27 @@
     </div>
 
     <div class="toolbar">
-      <input id="filtro" type="search" placeholder="Filtrar (ej. OSC, MON)...">
+      <input id="filtro" type="search" placeholder="Filtrar por usuario o terminación de carpeta...">
       <button id="recargar" type="button">Actualizar</button>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Usuario</th>
-          <th class="num">Préstamos activos</th>
-        </tr>
-      </thead>
-      <tbody id="filas"></tbody>
-    </table>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th class="num">Préstamos activos</th>
+            <th>Carpetas (últimos 2 dígitos)</th>
+          </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
     <p class="error" id="error" hidden></p>
   </main>
 
   <script>
     const EXEC_URL = 'https://script.google.com/macros/s/AKfycbw8-VyDxAT7eFYlsV5eqwY9KiR-sAwCuq6CFqnCc8LMyLWj1T2-I_7zzR28DEY0WGxLbg/exec';
-    const ENDPOINT = `${EXEC_URL}${EXEC_URL.includes('?') ? '&' : '?'}action=resumen`;
-
     let items = [];
 
     function render() {
@@ -90,17 +93,22 @@
       const tbody = document.getElementById('filas');
       tbody.replaceChildren();
 
-      const filtrados = items
-        .filter(d => (Number(d.activos) || 0) > 0 && String(d.usuario || '').toLowerCase().includes(q));
+      const filtrados = items.filter(d => {
+        const n = Number(d.activos) || 0;
+        if (n <= 0) return false;
+        const txt = `${d.usuario || ''} ${d.carpetas || ''}`.toLowerCase();
+        return txt.includes(q);
+      });
 
       document.getElementById('totalUsuarios').textContent = filtrados.length;
-      document.getElementById('totalPrestamos').textContent =
-        filtrados.reduce((acc, r) => acc + (Number(r.activos) || 0), 0);
+      let total = 0;
+      for (let i = 0; i < filtrados.length; i++) total += Number(filtrados[i].activos) || 0;
+      document.getElementById('totalPrestamos').textContent = total;
 
       if (!filtrados.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 2;
+        td.colSpan = 3;
         td.className = 'empty';
         td.textContent = 'No hay préstamos activos para mostrar.';
         tr.append(td);
@@ -112,11 +120,44 @@
         const tr = document.createElement('tr');
         const tdU = document.createElement('td');
         const tdN = document.createElement('td');
-        tdU.textContent = r.usuario;
-        tdN.textContent = String(r.activos);
+        const tdC = document.createElement('td');
+        tdU.textContent = r.usuario || '';
+        tdN.textContent = String(Number(r.activos) || 0);
         tdN.className = 'num';
-        tr.append(tdU, tdN);
+        tdC.textContent = r.carpetas || '';
+        tdC.className = 'ids';
+        tr.append(tdU, tdN, tdC);
         tbody.append(tr);
+      });
+    }
+
+    function cargarJsonp() {
+      return new Promise((resolve, reject) => {
+        const cbName = '__cbResumen_' + Date.now();
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tiempo de espera agotado'));
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          script.remove();
+        }
+
+        window[cbName] = data => {
+          cleanup();
+          resolve(data);
+        };
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('Error cargando script JSONP'));
+        };
+
+        const sep = EXEC_URL.includes('?') ? '&' : '?';
+        script.src = `${EXEC_URL}${sep}action=resumen&callback=${cbName}&_=${Date.now()}`;
+        document.body.appendChild(script);
       });
     }
 
@@ -124,9 +165,15 @@
       const errEl = document.getElementById('error');
       errEl.hidden = true;
       try {
-        const res = await fetch(ENDPOINT, { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
+        let data;
+        try {
+          const sep = EXEC_URL.includes('?') ? '&' : '?';
+          const res = await fetch(`${EXEC_URL}${sep}action=resumen`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          data = await res.json();
+        } catch (_) {
+          data = await cargarJsonp();
+        }
         items = Array.isArray(data.items) ? data.items : [];
         document.getElementById('meta').textContent =
           'Última actualización: ' + (data.actualizado || 'Sin fecha');
@@ -134,8 +181,7 @@
       } catch (err) {
         errEl.hidden = false;
         errEl.textContent =
-          'No se pudo consultar el /exec (revisa permisos de implementación o bloqueo CORS del navegador): ' +
-          (err.message || err);
+          'No se pudo consultar el /exec: ' + (err.message || err);
       }
     }
 
